@@ -395,6 +395,72 @@ async def test_manual_create_with_tmdb_identity_uses_shared_guard(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("watched_status", ["watched", "watching"])
+async def test_manual_tmdb_create_preserves_watched_status(
+    client, identity_sessions, watched_status
+):
+    payload = {
+        "title": "Manual TMDB",
+        "type": "movie",
+        "category": "adult_movie",
+        "source": "web_ui",
+        "external_ids": {"tmdb": 862},
+        "watched_status": watched_status,
+    }
+    created = await client.post("/api/media", json=payload)
+    replay = await client.post(
+        "/api/media", json={**payload, "watched_status": "not_watched"}
+    )
+
+    assert created.status_code == replay.status_code == 201
+    assert created.json()["id"] == replay.json()["id"]
+    assert created.json()["watched_status"] == watched_status
+    assert replay.json()["watched_status"] == watched_status
+    async with identity_sessions() as session:
+        media = await session.get(Media, uuid.UUID(created.json()["id"]))
+        assert media.watched_status.value == watched_status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tmdb_id", [862.7, -0.5, "862.7"])
+async def test_manual_tmdb_create_rejects_fractional_ids(
+    client, identity_sessions, tmdb_id
+):
+    response = await client.post(
+        "/api/media",
+        json={
+            "title": "Invalid TMDB",
+            "type": "movie",
+            "category": "adult_movie",
+            "source": "web_ui",
+            "external_ids": {"tmdb": tmdb_id},
+        },
+    )
+
+    assert response.status_code == 422
+    async with identity_sessions() as session:
+        assert await session.scalar(select(func.count()).select_from(Media)) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tmdb_id", [862, 862.0, "862"])
+async def test_manual_tmdb_create_accepts_integral_ids(client, tmdb_id):
+    response = await client.post(
+        "/api/media",
+        json={
+            "title": "Valid TMDB",
+            "type": "movie",
+            "category": "adult_movie",
+            "source": "web_ui",
+            "external_ids": {"tmdb": tmdb_id},
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["external_ids"]["tmdb"] == 862
+
+
+@pytest.mark.asyncio
 async def test_manual_cartoon_with_tmdb_id_requires_tmdb_type(client):
     payload = {
         "title": "TMDB cartoon",
@@ -623,6 +689,7 @@ async def test_safe_add_post_is_idempotent_and_returns_canonical_url(
     async with identity_sessions() as session:
         media = await session.get(Media, uuid.UUID(first.json()["media_id"]))
         assert media.title == "Safe Add"
+        assert media.watched_status == WatchedStatus.not_watched
         assert media.origin == "miveralta_assistant"
         assert media.initiating_member_id == "member-7"
 

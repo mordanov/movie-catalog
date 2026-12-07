@@ -143,6 +143,8 @@ async def create_media(
 ):
     tmdb_id = body.external_ids.get("tmdb")
     if tmdb_id is not None:
+        if isinstance(tmdb_id, float) and not tmdb_id.is_integer():
+            raise HTTPException(status_code=422, detail="Invalid TMDB ID")
         try:
             tmdb_id = int(tmdb_id)
         except (TypeError, ValueError) as exc:
@@ -176,6 +178,7 @@ async def create_media(
                 body.category,
                 body.cartoon_subtype,
                 source=body.source,
+                watched_status=body.watched_status,
                 added_by=body.added_by,
                 notes=body.notes,
             )
