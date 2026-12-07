@@ -78,6 +78,7 @@ nano .env
 # Set: DOMAIN, POSTGRES_PASSWORD, JWT_SECRET (long random string),
 #      TELEGRAM_BOT_TOKEN, INITIAL_ADMIN_TELEGRAM_ID,
 #      OPENAI_API_KEY, TMDB_API_KEY,
+#      MIVERALTA_SERVICE_TOKEN (separate long random secret),
 #      MINIO_ROOT_USER, MINIO_ROOT_PASSWORD,
 #      WEB_USER_1_LOGIN, WEB_USER_1_PASSWORD_HASH
 ```
@@ -118,9 +119,11 @@ bot → backend:8000 (HTTP, internal network only)
 
 ## Miveralta safe-add integration
 
-Configure `MIVERALTA_SERVICE_TOKEN` as a runtime secret, separate from web-user
-JWTs and the bot secret. Safe-add also requires the catalog's `TMDB_API_KEY`;
-requests fail closed if either integration configuration is missing.
+Set `MIVERALTA_SERVICE_TOKEN` in `.env` to a unique random secret, separate
+from web-user JWTs and the bot secret. The example value is blank, and Compose
+requires the token before starting the backend. Safe-add also requires the
+catalog's `TMDB_API_KEY`; requests fail closed if either integration
+configuration is missing.
 
 The v1 service contract uses `Authorization: Bearer <service-token>`:
 
