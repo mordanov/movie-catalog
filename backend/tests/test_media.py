@@ -59,6 +59,7 @@ MEDIA_PAYLOAD = {
     "genres": ["Animation", "Adventure"],
     "actors": [],
     "external_ids": {"tmdb": 862},
+    "tmdb_type": "movie",
     "source": "web_ui",
     "watched_status": "not_watched",
 }

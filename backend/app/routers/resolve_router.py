@@ -1,4 +1,4 @@
-import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -8,13 +8,14 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.models import (
     CartoonSubtype,
-    Media,
     MediaCategory,
     MediaSource,
-    MediaType,
-    WatchedStatus,
 )
 from app.schemas import CandidateResponse, MediaResponse
+from app.services.media_identity import (
+    IdentityConflictError,
+    get_or_create_tmdb_media,
+)
 from app.services.openai_client import (
     classify_media,
     extract_from_screenshot,
@@ -33,7 +34,7 @@ class ResolveRequest(BaseModel):
 
 class ConfirmRequest(BaseModel):
     tmdb_id: int
-    media_type: str  # "movie" or "tv"
+    media_type: Literal["movie", "tv"]
     category: MediaCategory
     cartoon_subtype: CartoonSubtype | None = None
     source: MediaSource
@@ -137,40 +138,24 @@ async def confirm(
             )
         details["title"] = details.get("title") or details_en.get("title", "")
 
-    # R-12: derive MediaType from category, not TMDB media_type
-    # (TMDB reports cartoons as "movie"; category field is the source of truth)
-    if body.category == MediaCategory.cartoon:
-        orm_type = MediaType.cartoon
-    elif body.media_type == "tv":
-        orm_type = MediaType.series
-    else:
-        orm_type = MediaType.movie
-
     poster_url = None
     if details.get("poster_url"):
         filename = f"{body.tmdb_id}_{body.media_type}.jpg"
         poster_url = await upload_poster(details["poster_url"], filename)
 
-    media = Media(
-        id=uuid.uuid4(),
-        title=details["title"],
-        year=details.get("year"),
-        description=details.get("description"),
-        poster_url=poster_url,
-        type=orm_type,
-        category=body.category,
-        cartoon_subtype=body.cartoon_subtype,
-        genres=details.get("genres", []),
-        actors=details.get("actors", []),
-        external_ids=details.get("external_ids", {"tmdb": body.tmdb_id}),
-        rating_external=details.get("rating"),
-        watched_status=WatchedStatus.not_watched,
-        source=body.source,
-        added_by=body.added_by,
-        notes=body.notes,
-        trailer_url=details.get("trailer_url"),
-    )
-    db.add(media)
-    await db.commit()
-    await db.refresh(media)
+    details["poster_url"] = poster_url
+    try:
+        media, _ = await get_or_create_tmdb_media(
+            db,
+            body.media_type,
+            body.tmdb_id,
+            details,
+            body.category,
+            body.cartoon_subtype,
+            source=body.source,
+            added_by=body.added_by,
+            notes=body.notes,
+        )
+    except IdentityConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return media

@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api } from "../api";
+import { useLocation, useNavigate } from "react-router-dom";
+import { api, safeNextPath } from "../api";
 
 export default function Login() {
   const [login, setLogin] = useState("");
@@ -8,6 +8,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -15,7 +16,9 @@ export default function Login() {
     setLoading(true);
     try {
       await api.auth.login(login, password);
-      navigate("/");
+      const state = location.state as { next?: string } | null;
+      const next = state?.next ?? new URLSearchParams(location.search).get("next");
+      navigate(safeNextPath(next), { replace: true });
     } catch {
       setError("Неверный логин или пароль");
     } finally {

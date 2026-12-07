@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     jwt_expire_hours: int = 72
 
     bot_secret: str = ""  # shared secret for bot→backend calls; set in .env
+    miveralta_service_token: str = ""
     cookie_secure: bool = True  # set False for local HTTP dev
 
 

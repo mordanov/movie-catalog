@@ -4,12 +4,15 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     Enum,
+    ForeignKey,
     Float,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -103,6 +106,55 @@ class Media(Base):
     added_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     trailer_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    origin: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    initiating_member_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+
+
+class MediaProviderIdentity(Base):
+    __tablename__ = "media_provider_identities"
+    __table_args__ = (
+        UniqueConstraint(
+            "provider", "media_type", "external_id", name="uq_media_provider_identity"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    external_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class IdempotencyRequest(Base):
+    __tablename__ = "idempotency_requests"
+    __table_args__ = (
+        UniqueConstraint(
+            "service", "idempotency_key", name="uq_idempotency_service_key"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    service: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id", ondelete="CASCADE"), nullable=False
+    )
+    created: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class BotUser(Base):

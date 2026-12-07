@@ -116,6 +116,31 @@ backend → minio:9000
 bot → backend:8000 (HTTP, internal network only)
 ```
 
+## Miveralta safe-add integration
+
+Configure `MIVERALTA_SERVICE_TOKEN` as a runtime secret, separate from web-user
+JWTs and the bot secret. Safe-add also requires the catalog's `TMDB_API_KEY`;
+requests fail closed if either integration configuration is missing.
+
+The v1 service contract uses `Authorization: Bearer <service-token>`:
+
+- `GET /api/integrations/miveralta/v1/media/tmdb/{movie|tv}/{tmdb_id}` returns
+  the existing catalog media ID and canonical `/media/{id}` URL, or `404` if
+  absent. Duplicate matches or legacy cartoon records whose TMDB type was not
+  retained return `409`; these records are never merged or deleted.
+- `POST /api/integrations/miveralta/v1/media` requires `Idempotency-Key` and
+  accepts `tmdb_id`, `tmdb_type`, `category`, and optional `cartoon_subtype`.
+  Optional `X-Miveralta-Member-ID` is retained as audit metadata. TMDB metadata
+  is fetched by this service; callers cannot supply trusted titles or posters.
+
+The returned canonical URL is `https://movies.miveralta.ru/media/{media_id}`.
+It requires Movie Catalog authentication and preserves the requested media
+through login. Retries with the same idempotency key and request return the
+original result; reusing the key for a different request returns `409`.
+For authenticated `POST /api/media` writes that include a TMDB ID, `movie` and
+`series` catalog types imply TMDB `movie` and `tv`; `cartoon` records must
+provide `tmdb_type` because legacy cartoon rows do not retain that distinction.
+
 ## Adding users to the Telegram bot
 
 The initial admin is set via `INITIAL_ADMIN_TELEGRAM_ID` in `.env`.

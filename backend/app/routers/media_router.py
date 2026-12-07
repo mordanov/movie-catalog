@@ -15,6 +15,7 @@ from app.schemas import (
     MediaUpdate,
     StatsResponse,
 )
+from app.services.media_identity import IdentityConflictError, get_or_create_tmdb_media
 
 
 class GenresResponse(BaseModel):
@@ -140,7 +141,49 @@ async def create_media(
     db: AsyncSession = Depends(get_db),
     _user: str = Depends(get_current_user),
 ):
-    media = Media(**body.model_dump())
+    tmdb_id = body.external_ids.get("tmdb")
+    if tmdb_id is not None:
+        try:
+            tmdb_id = int(tmdb_id)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid TMDB ID") from exc
+        if tmdb_id <= 0:
+            raise HTTPException(status_code=422, detail="Invalid TMDB ID")
+
+        if body.type == MediaType.series:
+            tmdb_type = "tv"
+        elif body.type == MediaType.movie:
+            tmdb_type = "movie"
+        elif body.tmdb_type is None:
+            raise HTTPException(
+                status_code=422,
+                detail="TMDB type is required for cartoon records",
+            )
+        else:
+            tmdb_type = body.tmdb_type
+        if body.tmdb_type and body.tmdb_type != tmdb_type:
+            raise HTTPException(status_code=422, detail="TMDB type conflicts with type")
+
+        metadata = body.model_dump(exclude={"tmdb_type"})
+        metadata["catalog_type"] = body.type
+        metadata["rating"] = metadata.pop("rating_external")
+        try:
+            media, _ = await get_or_create_tmdb_media(
+                db,
+                tmdb_type,
+                tmdb_id,
+                metadata,
+                body.category,
+                body.cartoon_subtype,
+                source=body.source,
+                added_by=body.added_by,
+                notes=body.notes,
+            )
+        except IdentityConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return media
+
+    media = Media(**body.model_dump(exclude={"tmdb_type"}))
     db.add(media)
     await db.commit()
     await db.refresh(media)

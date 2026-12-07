@@ -1,8 +1,25 @@
 import pytest
 from unittest.mock import AsyncMock, patch
 from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from app.main import app
 from app.auth import get_current_user
+from app.database import get_db
+from app.models import Base
+
+TEST_DB = "postgresql+asyncpg://catalog:changeme@127.0.0.1:5434/moviecatalog_test"
+
+
+@pytest.fixture(scope="module")
+async def db_engine():
+    engine = create_async_engine(TEST_DB)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    yield engine
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
 
 
 @pytest.fixture(autouse=True)
@@ -10,6 +27,18 @@ def override_auth():
     app.dependency_overrides[get_current_user] = lambda: "testuser"
     yield
     app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.fixture(autouse=True)
+async def override_db(db_engine):
+    factory = async_sessionmaker(db_engine, expire_on_commit=False)
+    async with factory() as session:
+        async def get_test_db():
+            yield session
+
+        app.dependency_overrides[get_db] = get_test_db
+        yield
+    app.dependency_overrides.pop(get_db, None)
 
 
 FAKE_CANDIDATES = [
