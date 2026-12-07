@@ -86,8 +86,7 @@ def test_safe_add_models_define_unique_tmdb_and_idempotency_keys():
         for constraint in identities.constraints
     )
     assert any(
-        {column.name for column in constraint.columns}
-        == {"service", "idempotency_key"}
+        {column.name for column in constraint.columns} == {"service", "idempotency_key"}
         for constraint in requests.constraints
     )
     assert hasattr(Media, "origin")
@@ -109,9 +108,7 @@ async def test_migration_creates_unique_constraints_without_changing_legacy_medi
         } == {"uq_idempotency_service_key"}
         assert {
             row[0]
-            for row in (
-                await connection.execute(text("SELECT id FROM media"))
-            ).all()
+            for row in (await connection.execute(text("SELECT id FROM media"))).all()
         } == {media_id}
 
     async def seed(connection):

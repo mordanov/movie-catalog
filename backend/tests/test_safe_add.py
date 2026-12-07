@@ -536,9 +536,7 @@ async def test_safe_add_fails_closed_when_service_secret_is_unconfigured(
         "app.routers.integration_router.get_settings",
         lambda: SimpleNamespace(miveralta_service_token="", tmdb_api_key=""),
     )
-    response = await client.get(
-        "/api/integrations/miveralta/v1/media/tmdb/movie/862"
-    )
+    response = await client.get("/api/integrations/miveralta/v1/media/tmdb/movie/862")
 
     assert response.status_code == 503
 

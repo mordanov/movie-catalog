@@ -107,9 +107,7 @@ class Media(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     trailer_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     origin: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    initiating_member_id: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
-    )
+    initiating_member_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class MediaProviderIdentity(Base):

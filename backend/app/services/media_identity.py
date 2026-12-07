@@ -85,9 +85,7 @@ async def _legacy_matches(
     return matches
 
 
-def _media_type(
-    tmdb_type: str, category: MediaCategory, metadata: dict
-) -> MediaType:
+def _media_type(tmdb_type: str, category: MediaCategory, metadata: dict) -> MediaType:
     if "catalog_type" in metadata:
         catalog_type = metadata["catalog_type"]
         if isinstance(catalog_type, MediaType):

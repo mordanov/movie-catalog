@@ -33,6 +33,7 @@ def override_auth():
 async def override_db(db_engine):
     factory = async_sessionmaker(db_engine, expire_on_commit=False)
     async with factory() as session:
+
         async def get_test_db():
             yield session
 
