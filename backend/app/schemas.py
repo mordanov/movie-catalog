@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 
 from app.models import (
     CartoonSubtype,
@@ -12,6 +13,19 @@ from app.models import (
 )
 
 
+class SafeAddRequest(BaseModel):
+    tmdb_id: int = Field(gt=0)
+    tmdb_type: Literal["movie", "tv"]
+    category: MediaCategory
+    cartoon_subtype: CartoonSubtype | None = None
+
+
+class SafeAddResponse(BaseModel):
+    media_id: uuid.UUID
+    created: bool
+    canonical_url: AnyHttpUrl
+
+
 class MediaCreate(BaseModel):
     title: str
     title_ru: str | None = None
@@ -19,6 +33,7 @@ class MediaCreate(BaseModel):
     description: str | None = None
     poster_url: str | None = None
     type: MediaType
+    tmdb_type: Literal["movie", "tv"] | None = None
     category: MediaCategory
     cartoon_subtype: CartoonSubtype | None = None
     genres: list[str] = []

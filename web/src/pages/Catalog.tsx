@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import type { Media } from "../types";
 import type { CatalogOutletContext } from "./Layout";
 import { api } from "../api";
@@ -25,6 +25,8 @@ const PAGE_SIZE = 24;
 
 export default function Catalog() {
   const { addedCount, onAdd } = useOutletContext<CatalogOutletContext>();
+  const { mediaId } = useParams();
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Media[]>([]);
@@ -33,6 +35,7 @@ export default function Catalog() {
   const [error, setError] = useState("");
   const [editTarget, setEditTarget] = useState<Media | null>(null);
   const [detailTarget, setDetailTarget] = useState<Media | null>(null);
+  const [deepLinkNotFound, setDeepLinkNotFound] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     try { return (localStorage.getItem("catalog_view") as "grid" | "list") ?? "grid"; }
     catch { return "grid"; }
@@ -58,6 +61,23 @@ export default function Catalog() {
     debounceRef.current = setTimeout(() => load(filters, page), filters.search ? 400 : 0);
   }, [filters, page, load, addedCount]);
 
+  useEffect(() => {
+    if (!mediaId) {
+      setDeepLinkNotFound(false);
+      return;
+    }
+
+    let active = true;
+    setDetailTarget(null);
+    setDeepLinkNotFound(false);
+    api.media.get(mediaId).then((media) => {
+      if (active) setDetailTarget(media);
+    }).catch(() => {
+      if (active) setDeepLinkNotFound(true);
+    });
+    return () => { active = false; };
+  }, [mediaId]);
+
   function handleFilterChange(newFilters: Filters) {
     setFilters(newFilters);
     setPage(1);
@@ -66,6 +86,11 @@ export default function Catalog() {
   function handleViewToggle(mode: "grid" | "list") {
     setViewMode(mode);
     try { localStorage.setItem("catalog_view", mode); } catch { /* ignore */ }
+  }
+
+  function closeDetail() {
+    setDetailTarget(null);
+    if (mediaId) navigate("/", { replace: true });
   }
 
   async function handleStatusToggle(media: Media, nextStatus: string) {
@@ -96,6 +121,9 @@ export default function Catalog() {
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded text-sm">{error}</div>
+      )}
+      {deepLinkNotFound && (
+        <div className="text-center text-muted py-12">Фильм не найден</div>
       )}
 
       {loading ? (
@@ -149,7 +177,7 @@ export default function Catalog() {
       {detailTarget && (
         <MediaDetailModal
           media={detailTarget}
-          onClose={() => setDetailTarget(null)}
+          onClose={closeDetail}
           onEdit={() => { setEditTarget(detailTarget); setDetailTarget(null); }}
         />
       )}

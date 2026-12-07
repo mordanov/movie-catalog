@@ -81,6 +81,7 @@ jobs:
           WEB_USER_1_PASSWORD: ci
           JWT_SECRET: ci
           BOT_SECRET: ci
+          MIVERALTA_SERVICE_TOKEN: ci
           TELEGRAM_BOT_TOKEN: "123:ci"
           INITIAL_ADMIN_TELEGRAM_ID: "123"
           DOMAIN: ci.example.com

@@ -3,6 +3,26 @@ import type { MediaCategory, MediaSource, CartoonSubtype } from "./types";
 
 const BASE = "/api";
 
+export function safeNextPath(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+    return "/";
+  }
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin !== window.location.origin) return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
+}
+
+function redirectToLogin() {
+  const next = safeNextPath(
+    `${window.location.pathname}${window.location.search}${window.location.hash}`,
+  );
+  window.location.href = `/login?next=${encodeURIComponent(next)}`;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const resp = await fetch(`${BASE}${path}`, {
     credentials: "include",
@@ -10,7 +30,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
   });
   if (resp.status === 401) {
-    window.location.href = "/login";
+    redirectToLogin();
     throw new Error("Unauthorized");
   }
   if (!resp.ok) {
@@ -79,7 +99,7 @@ export const api = {
       const fd = new FormData();
       fd.append("file", file);
       const r = await fetch(`${BASE}/resolve/screenshot`, { method: "POST", credentials: "include", body: fd });
-      if (r.status === 401) { window.location.href = "/login"; throw new Error("Unauthorized"); }
+      if (r.status === 401) { redirectToLogin(); throw new Error("Unauthorized"); }
       if (!r.ok) throw new Error(`${r.status}`);
       return r.json() as Promise<Candidate[]>;
     },

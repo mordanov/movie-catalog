@@ -1,5 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { api } from "./api";
 import Login from "./pages/Login";
 import Layout from "./pages/Layout";
@@ -10,13 +16,24 @@ const Stats = lazy(() => import("./pages/Stats"));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const [auth, setAuth] = useState<"loading" | "ok" | "fail">("loading");
+  const location = useLocation();
 
   useEffect(() => {
     api.auth.me().then(() => setAuth("ok")).catch(() => setAuth("fail"));
   }, []);
 
   if (auth === "loading") return <div className="p-4 text-gray-500">Загрузка...</div>;
-  if (auth === "fail") return <Navigate to="/login" replace />;
+  if (auth === "fail") {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          next: `${location.pathname}${location.search}${location.hash}`,
+        }}
+      />
+    );
+  }
   return <>{children}</>;
 }
 
@@ -35,6 +52,14 @@ export default function App() {
         >
           <Route
             index
+            element={
+              <Suspense fallback={<div>Загрузка...</div>}>
+                <Catalog />
+              </Suspense>
+            }
+          />
+          <Route
+            path="media/:mediaId"
             element={
               <Suspense fallback={<div>Загрузка...</div>}>
                 <Catalog />
